@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+</head>
+<body>
+<title>Phản ứng sinh nhật</title>
+<meta name="" content="">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* một màn một việc: chữ ở trên/dưới, vật thể 3D nằm trong khung .stage */
+:root{--bg:#0d1428;--bg2:#1c2750;--fg:#f4f7ff;--mute:#b8c4e0;--mint:#7cf0c5;--pink:#ff9ebb;--gold:#ffd779;--blue:#9fc4ff;--paper:#fff6ea;--ink:#2a2438;color-scheme:dark;
+--head:'Space Grotesk',system-ui,sans-serif;--body:'Be Vietnam Pro',system-ui,sans-serif}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:radial-gradient(120% 90% at 50% 35%,var(--bg2),var(--bg) 70%);color:var(--fg);font-family:var(--body);text-align:center;-webkit-tap-highlight-color:transparent}
+#gl{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.screen{position:absolute;inset:0;z-index:1;overflow-y:auto;overflow-x:hidden;display:flex;opacity:0;visibility:hidden;transform:translateY(24px) scale(.98);transition:opacity .7s,transform .7s,visibility 0s .7s}
+.screen.on{opacity:1;visibility:visible;transform:none;transition:opacity .8s .25s,transform .8s .25s}
+.col{margin:auto;width:100%;max-width:420px;box-sizing:border-box;padding:56px max(24px,env(safe-area-inset-right,0px)) 32px max(24px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;align-items:center;gap:18px}
+h1,h2{font-family:var(--head);margin:0;line-height:1.3;text-wrap:balance}
+h1{font-size:36px}h2{font-size:27px}
+p{margin:0;line-height:1.65;color:var(--mute)}
+.stage{width:100%;height:30vh;max-height:300px;min-height:150px;border:0;background:none;padding:0;position:relative}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.btn{min-height:52px;padding:0 32px;border:0;border-radius:26px;background:var(--pink);color:var(--bg);font-family:var(--head);font-weight:700;font-size:17px;box-shadow:0 0 0 0 rgba(255,158,187,.6);animation:pulse 2s infinite}
+.btn:active{transform:scale(.95)}
+#snd{position:fixed;z-index:3;top:calc(12px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--mute);background:rgba(13,20,40,.7);font-size:13px}
+.bar{width:160px;height:4px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--mint);transform-origin:left;transform:scaleX(0)}
+.on .bar i{animation:fill 5s .2s linear forwards}
+.on h1,.on h2{animation:rise .9s .3s ease both}
+.hint{font-family:var(--head);color:var(--mint);animation:blink 1.4s infinite}
+.row{display:flex;justify-content:center;gap:7px;perspective:600px}
+.tile{--t:min(17vw,8.4vh,64px);width:var(--t);height:calc(var(--t) * 1.1);border:2px solid var(--c);border-radius:9px;background:rgba(13,20,40,.65);display:flex;flex-direction:column;justify-content:center;align-items:center;opacity:0}
+.tile small{font-size:10px;color:var(--mute)}
+.tile b{font-family:var(--head);font-size:calc(var(--t) * .45);color:var(--c);line-height:1.1}
+.on .tile{animation:flip .8s var(--d) cubic-bezier(.2,1.4,.4,1) both,glow 2.4s calc(var(--d) + 1s) ease-in-out infinite}
+.salts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}
+.salts button{min-height:72px;border:2px solid var(--c);border-radius:14px;background:rgba(13,20,40,.65);font-size:14px;transition:transform .25s,box-shadow .25s,background .25s}
+.salts b{display:block;font-family:var(--head);font-size:24px}
+.salts button[aria-pressed=true]{background:#263659;transform:translateY(-6px);box-shadow:0 0 24px var(--c)}
+.card{width:220px;height:240px;padding:0;border:0;background:none;perspective:900px;border-radius:18px}
+.tilt{display:block;width:100%;height:100%;transform-style:preserve-3d}
+.inner{display:block;position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.3,1.4,.5,1)}
+.card[aria-pressed=true] .inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden;border:3px solid var(--gold);border-radius:18px;background:linear-gradient(115deg,#141d38 40%,#3a3a5c 50%,#141d38 60%);background-size:300% 100%;box-shadow:0 0 40px rgba(255,215,121,.35);-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.back{transform:rotateY(180deg);line-height:1.7;color:var(--mute)}
+.back img{width:100%;height:100%;object-fit:cover}
+.on .tilt{animation:sway 5s ease-in-out infinite}
+.on .face{animation:shine 3.5s linear infinite}
+.face b{display:block;font-family:var(--head);font-size:88px;line-height:1.15;color:var(--gold)}
+.traits{display:flex;flex-direction:column;gap:6px}
+.traits p{color:var(--fg);opacity:0}.traits span{color:var(--mint)}
+.on .traits p{animation:rise .6s var(--d) ease both}
+.env{width:min(300px,100%);height:190px;position:relative;border:0;padding:0;background:var(--pink);border-radius:10px;perspective:700px;animation:float 3s ease-in-out infinite}
+.env i{position:absolute;inset:0 0 auto;height:58%;background:#f07fa1;clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:top;transition:transform .7s}
+.env u{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-10px 0 0 -26px;border-radius:50%;background:var(--paper);color:var(--ink);text-decoration:none;font:700 18px/52px var(--head)}
+.env.open i{transform:rotateX(180deg)}
+.paper{box-sizing:border-box;width:100%;padding:26px 22px;border-radius:14px;background:var(--paper);text-align:left;box-shadow:0 20px 50px rgba(0,0,0,.4);animation:unfold .9s ease both}
+.paper p{color:var(--ink);margin-bottom:12px;animation:rise .8s var(--d) ease both}
+.eq{border:1px dashed var(--mint);border-radius:12px;padding:12px 16px;font-family:var(--head);color:var(--mint)}
+/* khi máy không chạy được 3D */
+.atom{display:none;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 7px rgba(124,240,197,.55));animation:spin 24s linear infinite}
+.no3d .atom{display:block}
+.core{transform-origin:60px 60px;animation:beat 1.6s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes beat{50%{transform:scale(1.3)}}
+.no3d .stage:not(.atomStage)::after{content:"";position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--mint) 30%,transparent 72%);animation:float 2.4s ease-in-out infinite}
+[hidden]{display:none!important}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes fill{to{transform:scaleX(1)}}
+@keyframes pulse{70%{box-shadow:0 0 0 14px rgba(255,158,187,0)}100%{box-shadow:0 0 0 0 rgba(255,158,187,0)}}
+@keyframes blink{50%{opacity:.35}}
+@keyframes flip{from{opacity:0;transform:rotateY(-180deg) translateY(60px) scale(.3)}to{opacity:1;transform:none}}
+@keyframes glow{50%{box-shadow:0 0 18px var(--c);translate:0 -4px}}
+@keyframes sway{0%,100%{transform:rotateY(-18deg) rotateX(6deg)}50%{transform:rotateY(18deg) rotateX(-6deg) translateY(-8px)}}
+@keyframes shine{from{background-position:100% 0}to{background-position:0 0}}
+@keyframes float{50%{transform:translateY(-12px)}}
+@keyframes unfold{from{opacity:0;transform:perspective(800px) rotateX(-70deg) translateY(40px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.on .tilt,.on .face,.env,.btn,.hint,.on .tile{animation-iteration-count:1!important}}
+</style>
+
+<canvas id="gl" aria-hidden="true"></canvas>
+<button id="snd" aria-pressed="false">Bật nhạc</button>
+
+<section class="screen on" data-s="1"><div class="col">
+  <div class="stage atomStage"><svg class="atom" viewBox="0 0 120 120" fill="none" stroke="#7cf0c5" stroke-width="1.6" aria-hidden="true"><g transform="rotate(-27 60 60)"><path d="M8 60a52 18 0 1 0 104 0a52 18 0 1 0 -104 0"/><circle r="3.4" fill="#fff" stroke="none"><animateMotion dur="2.2s" begin="-0.0s" repeatCount="indefinite" path="M8 60a52 18 0 1 0 104 0a52 18 0 1 0 -104 0"/></circle></g><g transform="rotate(-87 60 60)"><path d="M8 60a52 18 0 1 0 104 0a52 18 0 1 0 -104 0"/><circle r="3.4" fill="#fff" stroke="none"><animateMotion dur="2.6s" begin="-0.7s" repeatCount="indefinite" path="M8 60a52 18 0 1 0 104 0a52 18 0 1 0 -104 0"/></circle></g><g transform="rotate(-147 60 60)"><path d="M8 60a52 18 0 1 0 104 0a52 18 0 1 0 -104 0"/><circle r="3.4" fill="#fff" stroke="none"><animateMotion dur="3.0s" begin="-1.4s" repeatCount="indefinite" path="M8 60a52 18 0 1 0 104 0a52 18 0 1 0 -104 0"/></circle></g><circle class="core" cx="60" cy="60" r="8" fill="#ff9ebb" stroke="none"/></svg></div>
+  <h1>Hôm nay là một ngày đặc biệt…..</h1>
+  <div class="bar"><i></i></div>
+</div></section>
+
+<section class="screen" data-s="2"><div class="col">
+  <h2>Một thí nghiệm nhỏ dành riêng cho Cô</h2>
+  <p>Chất xúc tác còn thiếu là… một cái chạm của Cô.</p>
+  <button class="stage" id="flask" aria-label="Chạm vào bình để bắt đầu phản ứng"></button>
+  <div class="hint" id="hint">Chạm vào bình</div>
+</div></section>
+
+<section class="screen" data-s="3"><div class="col" style="gap:12px">
+  <p>Kết quả phản ứng:</p>
+  <div id="tiles" style="display:flex;flex-direction:column;gap:9px"></div>
+  <h2>Chúc sinh nhật vui, <span class="name"></span>!</h2>
+  <p>Chúc Cô tuổi mới bền như kim cương, sáng như magie cháy, và lúc nào cũng có người làm chất xúc tác cho nụ cười của Cô.</p>
+  <button class="btn" data-go="4">Thử màu ngọn lửa</button>
+</div></section>
+
+<section class="screen" data-s="4"><div class="col">
+  <h2>Chọn một lọ muối để đốt</h2>
+  <div class="stage"></div>
+  <div class="salts" id="salts"></div>
+  <p id="wish" aria-live="polite" style="min-height:54px">Mỗi loại muối cho một màu lửa, và một lời chúc.</p>
+  <button class="btn" data-go="5" id="next4" hidden>Khám phá tiếp</button>
+</div></section>
+
+<section class="screen" data-s="5"><div class="col">
+  <h2>Phát hiện một nguyên tố mới</h2>
+  <button class="card" id="card" aria-pressed="false" aria-label="Lật thẻ nguyên tố">
+    <span class="tilt"><span class="inner">
+      <span class="face"><span id="num"></span><b id="sym"></b><span class="name" style="font:500 20px var(--head)"></span></span>
+      <span class="face back"><img id="photo" alt="Ảnh của cô ấy" hidden><span id="noPhoto">Ảnh của Cô ấy<br>sẽ nằm ở đây</span></span>
+    </span></span>
+  </button>
+  <div class="hint" id="cardHint" aria-live="polite">Nguyên tố này đang giấu một bí mật… chạm thử xem</div>
+  <div class="traits" id="traits"></div>
+  <button class="btn" data-go="6">Có thư gửi Cô</button>
+</div></section>
+
+<section class="screen" data-s="6"><div class="col">
+  <button class="env" id="env" aria-label="Mở phong thư"><i></i><u>Mở</u></button>
+  <div class="hint" id="envHint">Chạm để mở thư</div>
+  <div class="paper" id="paper" hidden></div>
+  <button class="btn" data-go="7" id="next6" hidden>Còn một điều nữa…</button>
+</div></section>
+
+<section class="screen" data-s="7"><div class="col">
+  <button class="stage" id="gift" aria-label="Mở hộp quà"></button>
+  <div class="hint" id="giftHint">Chạm vào hộp quà</div>
+  <div id="prize" hidden style="display:flex;flex-direction:column;align-items:center;gap:16px">
+    <h2>Chúc mừng! Cô đã có được một phần quà đặc biệt</h2>
+    <p>Phần quà này không gửi qua màn hình được. Em sẽ gửi tận tay Cô sau nhé.</p>
+    <div class="eq">Cô + Sinh nhật → Niềm vui ↑</div>
+    <button class="btn" id="replay">Xem lại</button>
+  </div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ====== SỬA NỘI DUNG Ở ĐÂY ====== */
+const CONFIG = {
+  ten: 'Nguyệt',                 // tên hoặc biệt danh của cô ấy
+  kyHieu: 'Ng',               // ký hiệu "nguyên tố" (2 chữ)
+  soHieu: '2412',               // ví dụ ngày sinh
+  anh: './OIP.jpg',                    // ảnh cô ấy: tên file đặt cạnh index.html, ví dụ 'anh.jpg'
+  tinhChat: [['Tính chất','dịu dàng như ánh trăng'],['Độ bền','rất cao trước áp lực'],['Trữ lượng','duy nhất trên Trái Đất']],
+  thu: ['Em không giỏi nói mấy lời hoa mỹ, nên làm hẳn một phòng thí nghiệm nhỏ để chúc Cô.',
+        'Mong tuổi mới Cô luôn mạng khoẻ, giảm cân thành công =)))), ít phải lo nghĩ, loại bỏ bớt áp lực, và cười nhiều như mọi khi. Có hôm nào mệt, cô hãy cứ nhớ là vẫn có người mong Cô vui.'],
+  kyTen: 'From with Duc'
+};
+/* ================================= */
+
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+let step = 1, timers = [], reacting = 0, salt = null, giftOpen = 0;
+const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+
+$$('.name').forEach(e => e.textContent = CONFIG.ten);
+$('#num').textContent = 'Số hiệu ' + CONFIG.soHieu;
+$('#sym').textContent = CONFIG.kyHieu;
+CONFIG.tinhChat.forEach(([k, v], i) => { const p = el('p'); p.append(el('span', k + ': '), v); p.style.setProperty('--d', (.8 + i * .5) + 's'); $('#traits').append(p); });
+
+let n = 0;
+[['#7cf0c5','C6 H1 U92 C6'],['#ff9ebb','S16 I53 N7 H1'],['#ffd779','N7 H1 At85'],['#9fc4ff','V23 U92 I53']].forEach(([c, w]) => {
+  const row = el('div', '', 'row');
+  w.split(' ').forEach(x => { const [, s, num] = x.match(/([A-Za-z]+)(\d+)/), t = el('div', '', 'tile');
+    t.style.setProperty('--c', c); t.style.setProperty('--d', (.5 + n++ * .16) + 's'); t.append(el('small', num), el('b', s)); row.append(t); });
+  $('#tiles').append(row);
+});
+
+const SALTS = [['Cu','Đồng','#5ee0a0','Lửa xanh lục: chúc Cô một tuổi mới thật bình an.'],
+  ['Sr','Stronti','#ff5d5d','Lửa đỏ: chúc Cô luôn đầy nhiệt huyết và yêu đời.'],
+  ['K','Kali','#c39bff','Lửa tím: chúc Cô gặp thật nhiều may mắn.']];
+SALTS.forEach(([s, name, c, wish]) => {
+  const b = el('button'); b.style.setProperty('--c', c); b.setAttribute('aria-pressed', 'false'); b.append(el('b', s), name);
+  b.onclick = () => { salt = c; $$('#salts button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#wish').textContent = wish; $('#next4').hidden = false; chime([523, 784, 1047]); burst(c, 70); };
+  $('#salts').append(b);
+});
+
+const HINT = 'Nguyên tố này đang giấu một bí mật… chạm thử xem';
+function flipCard(open) {
+  $('#card').setAttribute('aria-pressed', open);
+  $('#cardHint').textContent = open ? 'Bí mật đã lộ! Chạm lần nữa để giấu đi' : HINT;
+}
+if (CONFIG.anh) {
+  const img = $('#photo'); img.onload = () => { img.hidden = false; $('#noPhoto').hidden = true; }; img.src = CONFIG.anh;
+}
+$('#card').onclick = () => {
+  const open = $('#card').getAttribute('aria-pressed') !== 'true';
+  flipCard(open); chime(open ? [659, 880, 1175] : [880, 659]); if (open) burst('#ffd779', 90);
+};
+
+/* ---------- âm thanh ---------- */
+let ac, musicOn = false, loop;
+function tone(f, at, dur, vol) {
+  if (!ac || !musicOn) return;
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+  o.type = 'triangle'; o.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .03); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + .05);
+}
+const chime = list => list.forEach((f, i) => tone(f, i * .09, .5, .12));
+function song() {
+  const N = {G:392,A:440,B:494,C:523,D:587,E:659,F:698,H:784};
+  let t = 0;
+  'G.75 G.25 A1 G1 C1 B2 G.75 G.25 A1 G1 D1 C2 G.75 G.25 H1 E1 C1 B1 A2 F.75 F.25 E1 C1 D1 C2'.split(' ').forEach(x => {
+    const d = parseFloat(x.slice(1)) * .5; tone(N[x[0]], t, d + .25, .09); t += d; });
+  loop = setTimeout(song, (t + 2) * 1000);
+}
+function setMusic(on) {
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  ac = ac || new AC(); ac.resume(); clearTimeout(loop);
+  if (on && !musicOn) { musicOn = true; song(); }
+  else if (!on) { musicOn = false; ac.close(); ac = null; }
+  $('#snd').textContent = musicOn ? 'Tắt nhạc' : 'Bật nhạc'; $('#snd').setAttribute('aria-pressed', musicOn);
+}
+$('#snd').onclick = () => setMusic(!musicOn);
+
+/* ---------- luồng ---------- */
+function go(s) {
+  step = s;
+  $$('.screen').forEach(x => { const on = +x.dataset.s === s; x.classList.toggle('on', on); x.inert = !on; if (on) x.scrollTop = 0; });
+  if (s === 1) later(() => go(2), 5200);
+  if (s === 3) { burst(null, 220); chime([523, 659, 784, 1047]); }
+}
+$$('[data-go]').forEach(b => b.onclick = () => { chime([659, 880]); go(+b.dataset.go); });
+$('#flask').onclick = () => {
+  if (reacting) return; reacting = 1; if (!musicOn) setMusic(true);
+  $('#hint').textContent = 'Đang phản ứng…';
+  [330,392,440,523,587,659,784,880].forEach((f, i) => tone(f, i * .28, .3, .1));
+  later(() => go(3), 2600);
+};
+$('#env').onclick = () => {
+  $('#env').classList.add('open'); chime([587, 740, 880]);
+  later(() => {
+    $('#env').hidden = $('#envHint').hidden = true;
+    const p = $('#paper'); p.textContent = ''; p.hidden = false;
+    ['Gửi cô ' + CONFIG.ten + ',', ...CONFIG.thu, CONFIG.kyTen].forEach((line, i) => { const e = el('p', line); e.style.setProperty('--d', (.5 + i * .9) + 's'); p.append(e); });
+    later(() => $('#next6').hidden = false, 3500);
+  }, 800);
+};
+$('#gift').onclick = () => {
+  if (giftOpen) return; giftOpen = 1; chime([523, 659, 784, 1047, 1319]); burst(null, 400);
+  $('#giftHint').hidden = true;
+  later(() => { $('#prize').hidden = false; $('#prize').style.animation = 'rise 1s ease both'; burst(null, 200); }, 900);
+};
+$('#replay').onclick = () => {
+  timers.forEach(clearTimeout); timers = []; reacting = giftOpen = 0; salt = null;
+  flipCard(false); $('#hint').textContent = 'Chạm vào bình'; $('#env').classList.remove('open');
+  $('#env').hidden = $('#envHint').hidden = $('#giftHint').hidden = false;
+  $('#paper').hidden = $('#next6').hidden = $('#prize').hidden = $('#next4').hidden = true;
+  $$('#salts button').forEach(x => x.setAttribute('aria-pressed', 'false'));
+  $('#wish').textContent = 'Mỗi loại muối cho một màu lửa, và một lời chúc.';
+  go(1);
+};
+
+/* ---------- cảnh 3D ---------- */
+let burst = () => {};
+function init3d() {
+  const T = THREE, renderer = new T.WebGLRenderer({ canvas: $('#gl'), alpha: true, antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(40, 1, .1, 100); cam.position.z = 10;
+  const viewH = 2 * 10 * Math.tan(20 * Math.PI / 180);
+  const resize = () => { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
+  addEventListener('resize', resize); resize();
+  scene.add(new T.AmbientLight(0xffffff, .55));
+  const sun = new T.DirectionalLight(0xffffff, .8); sun.position.set(3, 5, 6); scene.add(sun);
+  const rim = new T.PointLight(0xff9ebb, 1, 30); rim.position.set(-4, 1, 4); scene.add(rim);
+
+  const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32,32,0,32,32,32);
+    g.addColorStop(0, '#fff'); g.addColorStop(.35, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0,0,64,64); return new T.CanvasTexture(c); })();
+  const phong = (color, extra) => new T.MeshPhongMaterial(Object.assign({ color, shininess: 90 }, extra));
+  const glowPts = (count, size, fill) => {
+    const pos = new Float32Array(count * 3), col = new Float32Array(count * 3), geo = new T.BufferGeometry(), c = new T.Color();
+    for (let i = 0; i < count; i++) { const [x, y, z, hex] = fill(i); pos.set([x, y, z], i * 3); c.set(hex); col.set([c.r, c.g, c.b], i * 3); }
+    geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('color', new T.BufferAttribute(col, 3));
+    const p = new T.Points(geo, new T.PointsMaterial({ size, map: dot, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+    p.frustumCulled = false; return p;
+  };
+  const PAL = ['#7cf0c5','#ff9ebb','#ffd779','#9fc4ff'], pick = () => PAL[Math.random() * 4 | 0], R = a => (Math.random() - .5) * a;
+
+  const stars = glowPts(240, .09, () => [R(16), R(10), R(6) - 3, pick()]); scene.add(stars);
+
+  /* nguyên tử */
+  const atom = new T.Group(), rings = [];
+  atom.add(new T.Mesh(new T.SphereGeometry(.28, 32, 32), phong(0xff9ebb, { emissive: 0x662233 })));
+  for (let i = 0; i < 3; i++) {
+    const tilt = new T.Group(), spin = new T.Group(); tilt.rotation.order = 'ZXY'; tilt.rotation.z = (27 + i * 60) * Math.PI / 180; tilt.rotation.x = 1.22;
+    tilt.add(new T.Mesh(new T.TorusGeometry(1.15, .018, 8, 90), new T.MeshBasicMaterial({ color: 0x7cf0c5 })));
+    const e = new T.Mesh(new T.SphereGeometry(.1, 16, 16), phong(0xffffff, { emissive: 0x7cf0c5 })); e.position.x = 1.15;
+    spin.rotation.z = i * 1.3; spin.add(e); tilt.add(spin); atom.add(tilt); rings.push(spin);
+  }
+
+  /* bình tam giác */
+  const flask = new T.Group(), V = (x, y) => new T.Vector2(x, y);
+  const liquidMat = phong(0x7cf0c5, { transparent: true, opacity: .85, emissive: 0x114433 });
+  flask.add(new T.Mesh(new T.LatheGeometry([V(0,-1.06), V(.86,-1.06), V(.93,-.94), V(.58,-.25), V(0,-.25)], 48), liquidMat));
+  flask.add(new T.Mesh(new T.LatheGeometry([V(0,-1.12), V(.9,-1.12), V(1.02,-.94), V(.34,.45), V(.34,1.08), V(.44,1.14)], 48), phong(0xcfe0ff, { transparent: true, opacity: .24, side: T.DoubleSide, depthWrite: false })));
+  const lip = new T.Mesh(new T.TorusGeometry(.42, .04, 8, 48), phong(0xf4f7ff)); lip.rotation.x = Math.PI / 2; lip.position.y = 1.14; flask.add(lip);
+  const bubbles = [];
+  for (let i = 0; i < 26; i++) { const b = new T.Mesh(new T.SphereGeometry(.03 + Math.random() * .06, 12, 12), phong(0xffffff, { transparent: true, opacity: .75 }));
+    b.userData = { p: Math.random(), a: Math.random() * 6.28, r: Math.random() }; flask.add(b); bubbles.push(b); }
+
+  /* đèn và ngọn lửa */
+  const burner = new T.Group(), metal = phong(0x8d9bc4, { shininess: 140 });
+  const tube = new T.Mesh(new T.CylinderGeometry(.16, .16, .8, 32), metal); tube.position.y = -.75; burner.add(tube);
+  const base = new T.Mesh(new T.CylinderGeometry(.35, .55, .16, 32), metal); base.position.y = -1.2; burner.add(base);
+  const FN = 260, seeds = Array.from({ length: FN }, () => ({ p: Math.random(), a: Math.random() * 6.28, r: Math.sqrt(Math.random()), s: .5 + Math.random() }));
+  const fire = glowPts(FN, .34, () => [0, 0, 0, '#ffffff']); fire.material.vertexColors = false; fire.material.color.set(0xffb45e); fire.material.opacity = .55; fire.material.needsUpdate = true; burner.add(fire);
+
+  /* hộp quà */
+  const gift = new T.Group(), pink = phong(0xff7fa6), gold = phong(0xffd779, { emissive: 0x443300 });
+  const box = (w, h, d, m, y, parent) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.y = y; parent.add(b); return b; };
+  box(1.4, 1.1, 1.4, pink, -.45, gift); box(.24, 1.12, 1.42, gold, -.45, gift); box(1.42, 1.12, .24, gold, -.45, gift);
+  const lid = new T.Group(); box(1.56, .28, 1.56, pink, 0, lid); box(.26, .3, 1.58, gold, 0, lid); box(1.58, .3, .26, gold, 0, lid);
+  [-1, 1].forEach(s => { const bow = new T.Mesh(new T.TorusGeometry(.24, .07, 12, 32), gold); bow.position.set(s * .24, .34, 0); bow.rotation.z = s * -.5; lid.add(bow); });
+  gift.add(lid);
+
+  const models = { 1: atom, 2: flask, 4: burner, 7: gift };
+  Object.values(models).forEach(m => { m.visible = false; scene.add(m); });
+
+  /* pháo giấy */
+  const MAX = 700, bits = [], conf = glowPts(MAX, .16, () => [0, -99, 0, pick()]); scene.add(conf);
+  let head = 0;
+  burst = (color, count) => {
+    const col = conf.geometry.attributes.color, c = new T.Color();
+    for (let i = 0; i < count; i++) {
+      const k = head++ % MAX, a = Math.random() * 6.28, sp = 1 + Math.random() * 4;
+      c.set(color || pick()); col.setXYZ(k, c.r, c.g, c.b);
+      bits[k] = { x: 0, y: 0, z: 0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp + 2, vz: R(2), life: 2 + Math.random() };
+    }
+    col.needsUpdate = true;
+  };
+
+  let px = 0, py = 0, last = 0, openT = 0, cur = 0, born = 0;
+  addEventListener('pointermove', e => { px = e.clientX / innerWidth - .5; py = e.clientY / innerHeight - .5; });
+  renderer.setAnimationLoop(ms => {
+    const t = ms / 1000, dt = Math.min(t - last, .05); last = t;
+    if (cur !== step) { cur = step; born = t; }
+    for (const [s, m] of Object.entries(models)) m.visible = +s === step;
+    const m = models[step], stage = $('.screen.on .stage');
+    if (m && stage) {
+      const r = stage.getBoundingClientRect(), unit = viewH / innerHeight;
+      const grow = Math.min((t - born) / .9, 1), pop = 1 + 2.7 * Math.pow(grow - 1, 3) + 1.7 * Math.pow(grow - 1, 2);
+      m.position.set((r.left + r.width / 2 - innerWidth / 2) * unit, (innerHeight / 2 - r.top - r.height / 2) * unit, 0);
+      m.scale.setScalar(Math.max(.001, r.height * unit / 2.6 * pop));
+    }
+    atom.rotation.y = Math.sin(t * .7) * .35 + px; atom.rotation.x = Math.sin(t * .5) * .2 + py * .6;
+    rings.forEach((r, i) => r.rotation.z = t * (2 + i * .4) + i * 1.3);
+
+    flask.rotation.y = t * .4 + px;
+    flask.rotation.z = reacting && step === 2 ? Math.sin(t * 28) * .09 : Math.sin(t * 1.5) * .03;
+    const target = new T.Color(reacting ? 0xff9ebb : 0x7cf0c5); liquidMat.color.lerp(target, .03);
+    bubbles.forEach(b => { const u = b.userData; u.p = (u.p + dt * (reacting ? 1.3 : .25)) % 1;
+      const y = -1 + u.p * (reacting ? 2.9 : .72), rad = (y < .4 ? .6 - Math.max(y, -1) * .2 : .25) * u.r;
+      b.position.set(Math.cos(u.a + t) * rad, y, Math.sin(u.a + t) * rad); b.visible = reacting || u.r < .5; });
+
+    if (step === 4) {
+      fire.material.color.lerp(new T.Color(salt || '#ffb45e'), .06);
+      const p = fire.geometry.attributes.position;
+      seeds.forEach((s, i) => { s.p = (s.p + dt * s.s * .9) % 1;
+        const w = Math.sin(Math.PI * Math.min(s.p * .8 + .2, 1)) * .42 * s.r;
+        p.setXYZ(i, Math.cos(s.a) * w + Math.sin(t * 7 + s.p * 6) * .06 * s.p, -.32 + s.p * 1.5, Math.sin(s.a) * w); });
+      p.needsUpdate = true;
+    }
+
+    openT = giftOpen ? Math.min(openT + dt, 1.4) : 0;
+    gift.rotation.y = t * .7 + px; gift.rotation.x = .25;
+    lid.position.set(openT * 1.1, .24 + openT * 1.5 + (giftOpen ? 0 : Math.abs(Math.sin(t * 3)) * .08), 0);
+    lid.rotation.z = -openT * 1.3;
+    lid.visible = openT < 1.2;
+
+    const cp = conf.geometry.attributes.position;
+    for (let i = 0; i < MAX; i++) { const b = bits[i];
+      if (!b || b.life <= 0) { cp.setXYZ(i, 0, -99, 0); continue; }
+      b.life -= dt; b.vy -= 4 * dt; b.vx *= .985; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; cp.setXYZ(i, b.x, b.y, b.z); }
+    cp.needsUpdate = true;
+
+    stars.rotation.y = Math.sin(t * .1) * .3 + px * .2; stars.position.y = Math.sin(t * .3) * .25;
+    renderer.render(scene, cam);
+  });
+}
+try { init3d(); } catch (e) { document.documentElement.classList.add('no3d'); console.warn('3D:', e.message); }
+go(1);
+</script>
+
+</body>
+</html>
