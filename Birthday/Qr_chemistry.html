@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+</head>
+<body>
+<title>Tạo vé mời thí nghiệm</title>
+<meta name="" content="">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+:root{--bg:#070b1a;--panel:#10183a;--line:#2a3b78;--fg:#f4f7ff;--mute:#a9b6d8;--mint:#7cf0c5;--pink:#ff9ebb;--bad:#ff8a8a;color-scheme:dark;--f:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(90% 50% at 50% 0,#1a2860 0,var(--bg) 70%) var(--bg);color:var(--fg);font-family:var(--f);min-height:100vh}
+.wrap{max-width:1040px;margin:0 auto;padding-block:36px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+@media(min-width:860px){.wrap{grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:48px;align-items:start}}
+.tag{font-size:12px;letter-spacing:.28em;color:var(--mint);font-weight:600}
+h1{margin:10px 0 8px;font-size:32px;line-height:1.2;letter-spacing:-.02em;text-wrap:balance}
+.lead{margin:0 0 24px;color:var(--mute);line-height:1.6;font-size:15px}
+label{display:block;margin-bottom:6px;font-size:13px;font-weight:600;color:var(--mute);letter-spacing:.04em}
+.fld{margin-bottom:18px}
+input{width:100%;min-height:50px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--fg);font:500 16px var(--f)}
+input::placeholder{color:#6f7da6}
+input:focus-visible,button:focus-visible{outline:3px solid #9fc4ff;outline-offset:2px}
+input[aria-invalid=true]{border-color:var(--bad)}
+.msg{min-height:20px;margin:6px 0 0;font-size:13px;color:var(--mute)}
+.msg.err{color:var(--bad)}
+.btn{width:100%;min-height:54px;border:0;border-radius:27px;background:var(--pink);color:#101a30;font:800 17px var(--f);cursor:pointer;transition:transform .15s,opacity .2s}
+.btn:active{transform:scale(.97)}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.hint{margin:14px 0 0;font-size:13px;line-height:1.6;color:var(--mute)}
+.pv{display:flex;flex-direction:column;align-items:center;gap:12px}
+.pv img{display:block;width:100%;max-width:440px;height:auto;aspect-ratio:2/3;border-radius:18px;box-shadow:0 24px 60px #000a;background:#050914;-webkit-touch-callout:default}
+.pv small{color:var(--mute);font-size:13px}
+</style>
+
+<main class="wrap">
+  <section>
+    <div class="tag">PHÒNG THÍ NGHIỆM SINH NHẬT</div>
+    <h1>Tạo vé mời thí nghiệm</h1>
+    <p class="lead">Dán đường link vào đây. Vé có mã QR dẫn tới link đó sẽ hiện ngay bên cạnh, rồi bạn tải về dưới dạng ảnh.</p>
+    <div class="fld"><label for="url">Đường link trang web</label>
+      <input id="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://ten-cua-ban.netlify.app">
+      <p class="msg" id="msg" role="status">Chưa nhập link, vé đang dùng mã mẫu.</p></div>
+    <div class="fld"><label for="who">Tên người nhận</label><input id="who" type="text" value="Nguyễn Minh Nguyệt" maxlength="40"></div>
+    <div class="fld"><label for="day">Ngày thực hiện</label><input id="day" type="text" value="24.12.2026" maxlength="16"></div>
+    <button class="btn" id="dl" disabled>Tải ảnh vé</button>
+    <p class="hint" id="hint">Nếu điện thoại không tự lưu, hãy chạm giữ vào ảnh vé rồi chọn Lưu ảnh.</p>
+  </section>
+  <section class="pv"><img id="pv" alt="Xem trước vé mời thí nghiệm"><small>Xem trước, ảnh tải về rộng 1080 × 1620 px</small></section>
+</main>
+
+<script>
+/* ===== Bộ tạo mã QR (byte, mức sửa lỗi M, phiên bản 1 đến 10) ===== */
+const QR = (() => {
+  const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+  let v = 1; for (let i = 0; i < 255; i++) { EXP[i] = v; LOG[v] = i; v <<= 1; if (v & 256) v ^= 0x11d; }
+  for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+  const mul = (a, b) => a && b ? EXP[LOG[a] + LOG[b]] : 0;
+  const gen = n => { let g = [1]; for (let i = 0; i < n; i++) { const h = new Array(g.length + 1).fill(0); g.forEach((c, j) => { h[j] ^= c; h[j + 1] ^= mul(c, EXP[i]); }); g = h; } return g; };
+  const rs = (data, n) => { const g = gen(n), r = new Array(n).fill(0); for (const d of data) { const f = d ^ r.shift(); r.push(0); if (f) for (let i = 0; i < n; i++) r[i] ^= mul(g[i + 1], f); } return r; };
+  // [byte sửa lỗi mỗi khối, [[số khối, byte dữ liệu mỗi khối], ...]]
+  const T = { 1: [10, [[1, 16]]], 2: [16, [[1, 28]]], 3: [26, [[1, 44]]], 4: [18, [[2, 32]]], 5: [24, [[2, 43]]], 6: [16, [[4, 27]]],
+    7: [18, [[4, 31]]], 8: [22, [[2, 38], [2, 39]]], 9: [22, [[3, 36], [2, 37]]], 10: [26, [[4, 43], [1, 44]]] };
+  const AL = { 1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34], 7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50] };
+  const cap = ver => T[ver][1].reduce((s, [n, d]) => s + n * d, 0);
+  const bit = (x, i) => ((x >>> i) & 1) !== 0;
+  function encode(text) {
+    const bytes = Array.from(new TextEncoder().encode(text));
+    let ver = 0;
+    for (let k = 1; k <= 10; k++) { if (4 + (k < 10 ? 8 : 16) + 8 * bytes.length <= cap(k) * 8) { ver = k; break; } }
+    if (!ver) return null;
+    const bits = []; const put = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    put(4, 4); put(bytes.length, ver < 10 ? 8 : 16); bytes.forEach(b => put(b, 8));
+    const total = cap(ver) * 8; put(0, Math.min(4, total - bits.length)); while (bits.length % 8) bits.push(0);
+    const data = []; for (let i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+    for (let p = 0; data.length < cap(ver); p++) data.push(p % 2 ? 0x11 : 0xEC);
+    const [ecLen, groups] = T[ver], blocks = []; let pos = 0;
+    groups.forEach(([n, d]) => { for (let i = 0; i < n; i++) { const dd = data.slice(pos, pos + d); pos += d; blocks.push([dd, rs(dd, ecLen)]); } });
+    const out = []; const maxD = Math.max(...blocks.map(b => b[0].length));
+    for (let i = 0; i < maxD; i++) blocks.forEach(b => { if (i < b[0].length) out.push(b[0][i]); });
+    for (let i = 0; i < ecLen; i++) blocks.forEach(b => out.push(b[1][i]));
+
+    const size = 17 + 4 * ver, m = [], fn = [];
+    for (let i = 0; i < size; i++) { m.push(new Array(size).fill(false)); fn.push(new Array(size).fill(false)); }
+    const set = (x, y, d) => { m[y][x] = d; fn[y][x] = true; };
+    const finder = (cx, cy) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const x = cx + dx, y = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy)); if (x >= 0 && x < size && y >= 0 && y < size) set(x, y, d !== 2 && d !== 4); } };
+    for (let i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    const ap = AL[ver];
+    ap.forEach((cy, a) => ap.forEach((cx, b) => { if ((a === 0 && b === 0) || (a === 0 && b === ap.length - 1) || (a === ap.length - 1 && b === 0)) return;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(cx + dx, cy + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }));
+    const fmt = mask => { const d = mask; let r = d; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537); const b = ((d << 10) | r) ^ 0x5412;
+      for (let i = 0; i <= 5; i++) set(8, i, bit(b, i)); set(8, 7, bit(b, 6)); set(8, 8, bit(b, 7)); set(7, 8, bit(b, 8));
+      for (let i = 9; i < 15; i++) set(14 - i, 8, bit(b, i));
+      for (let i = 0; i < 8; i++) set(size - 1 - i, 8, bit(b, i)); for (let i = 8; i < 15; i++) set(8, size - 15 + i, bit(b, i)); set(8, size - 8, true); };
+    fmt(0);
+    if (ver >= 7) { let r = ver; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1F25); const b = (ver << 12) | r;
+      for (let i = 0; i < 18; i++) { const a = size - 11 + (i % 3), c = Math.floor(i / 3); set(a, c, bit(b, i)); set(c, a, bit(b, i)); } }
+    let k = 0;
+    for (let right = size - 1; right >= 1; right -= 2) { if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++) for (let j = 0; j < 2; j++) { const x = right - j, up = ((right + 1) & 2) === 0, y = up ? size - 1 - vert : vert;
+        if (!fn[y][x] && k < out.length * 8) { m[y][x] = bit(out[k >>> 3], 7 - (k & 7)); k++; } } }
+    const maskFn = [(x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, (x, y) => x % 3 === 0, (x, y) => (x + y) % 3 === 0,
+      (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => x * y % 2 + x * y % 3 === 0, (x, y) => (x * y % 2 + x * y % 3) % 2 === 0, (x, y) => ((x + y) % 2 + x * y % 3) % 2 === 0];
+    const apply = mk => { for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!fn[y][x] && maskFn[mk](x, y)) m[y][x] = !m[y][x]; };
+    const penalty = () => { let p = 0;
+      const line = get => { let run = 1; for (let i = 1; i < size; i++) { if (get(i) === get(i - 1)) { run++; if (run === 5) p += 3; else if (run > 5) p++; } else run = 1; }
+        const s = []; for (let i = 0; i < size; i++) s.push(get(i) ? 1 : 0); const str = s.join(''); const re = /(?=(0000101110(1)?|1011101000(0)?))/g; let mm; const f = /00001011101|10111010000/g; while ((mm = f.exec(str))) { p += 40; f.lastIndex = mm.index + 1; } };
+      for (let y = 0; y < size; y++) line(i => m[y][i]); for (let x = 0; x < size; x++) line(i => m[i][x]);
+      for (let y = 0; y < size - 1; y++) for (let x = 0; x < size - 1; x++) { const c = m[y][x]; if (c === m[y][x + 1] && c === m[y + 1][x] && c === m[y + 1][x + 1]) p += 3; }
+      let dark = 0; m.forEach(r => r.forEach(c => { if (c) dark++; })); p += Math.floor(Math.abs(dark * 20 - size * size * 10) / (size * size)) * 10; return p; };
+    let best = 0, bp = Infinity;
+    for (let mk = 0; mk < 8; mk++) { apply(mk); fmt(mk); const pp = penalty(); if (pp < bp) { bp = pp; best = mk; } apply(mk); }
+    apply(best); fmt(best);
+    return { size, dark: (x, y) => m[y][x], version: ver };
+  }
+  return { encode };
+})();
+
+/* ===== Vẽ vé lên canvas (1080 × 1620) ===== */
+const W = 1080, H = 1620, MONO = "ui-monospace,Menlo,Consolas,'DejaVu Sans Mono',monospace", SANS = "'Inter',system-ui,-apple-system,'Segoe UI',sans-serif";
+function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function txt(c, s, x, y, o) {
+  const sp = o.sp || 0; c.font = `${o.w || 500} ${o.size}px ${o.mono ? MONO : SANS}`; c.fillStyle = o.color; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+  const chars = Array.from(s), ws = chars.map(ch => c.measureText(ch).width), full = ws.reduce((a, b) => a + b, 0) + sp * (chars.length - 1);
+  let cx = o.align === 'center' ? x - full / 2 : o.align === 'right' ? x - full : x;
+  if (!sp) { c.fillText(s, cx, y); return full; }
+  chars.forEach((ch, i) => { c.fillText(ch, cx, y); cx += ws[i] + sp; }); return full;
+}
+function fit(c, s, maxW, o) { let size = o.size; for (; size > 18; size -= 1) { c.font = `${o.w} ${size}px ${SANS}`; if (c.measureText(s).width <= maxW) break; } return size; }
+function drawTicket(cv, link, who, day) {
+  const c = cv.getContext('2d'); cv.width = W; cv.height = H;
+  c.fillStyle = '#050914'; c.fillRect(0, 0, W, H);
+  let g = c.createRadialGradient(540, 450, 0, 540, 450, 560); g.addColorStop(0, 'rgba(29,44,94,.45)'); g.addColorStop(1, 'rgba(29,44,94,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  const X = 70, Y = 60, TW = 940, TH = 1500;
+  c.save(); c.shadowColor = 'rgba(0,0,0,.65)'; c.shadowBlur = 90; c.shadowOffsetY = 40; rr(c, X, Y, TW, TH, 44);
+  g = c.createLinearGradient(X + TW * .35, Y, X + TW * .65, Y + TH); g.addColorStop(0, '#16224a'); g.addColorStop(.55, '#0d1531'); g.addColorStop(1, '#0a1129'); c.fillStyle = g; c.fill(); c.restore();
+  c.save(); rr(c, X, Y, TW, TH, 44); c.clip(); c.translate(X, Y);
+  c.lineWidth = 2; c.strokeStyle = '#2a3b78'; rr(c, 1, 1, TW - 2, TH - 2, 43); c.stroke();
+  // khuyết tròn và đường xé
+  [0, TW].forEach(nx => { c.beginPath(); c.arc(nx, 1088, 38, 0, 7); c.fillStyle = '#050914'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#2a3b78'; c.stroke(); });
+  c.setLineDash([9, 7]); c.lineWidth = 3; c.strokeStyle = '#3a4c8a'; c.beginPath(); c.moveTo(60, 1087.5); c.lineTo(TW - 60, 1087.5); c.stroke(); c.setLineDash([]);
+  txt(c, 'PHÒNG THÍ NGHIỆM HOÁ HỌC', 64, 82, { size: 22, w: 600, color: '#7cf0c5', sp: 6.2 });
+  txt(c, 'LAB', TW - 64, 82, { size: 22, w: 500, color: '#b8c4e0', sp: 6.2, align: 'right' });
+  // quỹ đạo
+  c.save(); c.translate(470, 413); c.lineWidth = 2.2; c.strokeStyle = 'rgba(124,240,197,.75)';
+  [0, 60, 120].forEach(a => { c.save(); c.rotate(a * Math.PI / 180); c.beginPath(); c.ellipse(0, 0, 330, 105, 0, 0, Math.PI * 2); c.stroke(); c.restore(); });
+  c.fillStyle = '#fff'; [[-330, 0], [253, 68], [-310, -36]].forEach(([dx, dy]) => { c.beginPath(); c.arc(dx, dy, 9, 0, 7); c.fill(); }); c.restore();
+  // ô nguyên tố
+  const tx = 325, ty = 248, tw = 290, th = 330;
+  c.save(); c.shadowColor = 'rgba(207,224,255,.38)'; c.shadowBlur = 70; rr(c, tx, ty, tw, th, 26);
+  g = c.createLinearGradient(tx, ty, tx + tw, ty + th); g.addColorStop(0, '#1a2550'); g.addColorStop(1, '#0c1330'); c.fillStyle = g; c.fill(); c.restore();
+  c.lineWidth = 5; c.strokeStyle = '#e3eaf8'; rr(c, tx + 2.5, ty + 2.5, tw - 5, th - 5, 24); c.stroke();
+  txt(c, '47', tx + 24, ty + 54, { size: 30, w: 500, color: '#b8c4e0' });
+  txt(c, 'Ag', tx + tw / 2, ty + 195, { size: 150, w: 800, color: '#e3eaf8', sp: -6, align: 'center' });
+  txt(c, 'Bạc', tx + tw / 2, ty + 257, { size: 32, w: 600, color: '#f4f7ff', align: 'center' });
+  txt(c, '107.87', tx + tw / 2, ty + 304, { size: 19, w: 500, color: '#b8c4e0', sp: 3.8, align: 'center' });
+  txt(c, 'VÉ MỜI THÍ NGHIỆM', 470, 743, { size: 22, w: 600, color: '#ff9ebb', sp: 6.6, align: 'center' });
+  txt(c, 'Một phản ứng đặc', 470, 833, { size: 68, w: 800, color: '#f4f7ff', sp: -1.4, align: 'center' });
+  txt(c, 'biệt đang chờ cô', 470, 909, { size: 68, w: 800, color: '#f4f7ff', sp: -1.4, align: 'center' });
+  // người nhận và ngày
+  txt(c, 'DÀNH CHO', 64, 973, { size: 17, w: 500, color: '#8d9cc4', sp: 3.4 });
+  txt(c, 'NGÀY THỰC HIỆN', TW - 64, 973, { size: 17, w: 500, color: '#8d9cc4', sp: 3.4, align: 'right' });
+  const dayS = (day || '').trim(); c.font = `600 29px ${SANS}`; const dayW = dayS ? c.measureText(dayS).width : 0;
+  const whoMax = TW - 128 - dayW - 40, whoS = (who || '').trim(), ws = fit(c, whoS, whoMax, { size: 29, w: 600 });
+  txt(c, whoS, 64, 1012, { size: ws, w: 600, color: '#f4f7ff' }); txt(c, dayS, TW - 64, 1012, { size: 29, w: 600, color: '#f4f7ff', align: 'right' });
+  // chân vé
+  txt(c, 'Quét mã để bắt đầu', 64, 1225, { size: 44, w: 700, color: '#f4f7ff' }); txt(c, 'tham gia', 64, 1279, { size: 44, w: 700, color: '#f4f7ff' });
+  txt(c, 'Lưu ý khi tham gia:', 64, 1329, { size: 22, w: 400, color: '#b8c4e0' }); txt(c, 'nhớ mang theo một nụ cười.', 64, 1364, { size: 22, w: 400, color: '#b8c4e0' });
+  txt(c, 'MÃ VÉ · LAB-0147', 64, 1417, { size: 19, w: 600, color: '#7cf0c5', sp: 3.4, mono: true });
+  const qx = 576, qy = 1152; rr(c, qx - 8, qy - 8, 316, 316, 32); c.fillStyle = 'rgba(124,240,197,.13)'; c.fill();
+  rr(c, qx, qy, 300, 300, 26); c.fillStyle = '#fff'; c.fill();
+  const q = QR.encode(link); const n = q.size, cell = 256 / n, ox = qx + 22, oy = qy + 22; c.fillStyle = '#0a1129';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.dark(x, y)) { const x0 = Math.round(ox + x * cell), y0 = Math.round(oy + y * cell); c.fillRect(x0, y0, Math.round(ox + (x + 1) * cell) - x0, Math.round(oy + (y + 1) * cell) - y0); }
+  c.restore();
+}
+
+/* ===== Giao diện ===== */
+const $ = id => document.getElementById(id), cv = document.createElement('canvas'), SAMPLE = 'https://vi-du.com/ve-moi';
+let timer, current = null;
+function normalize(raw) { let s = raw.trim(); if (!s) return { empty: true }; if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) s = 'https://' + s;
+  try { const u = new URL(s); if (!u.hostname.includes('.')) throw 0; return { url: u.href }; } catch (e) { return { bad: true }; } }
+function render() {
+  const r = normalize($('url').value), msg = $('msg'), url = $('url');
+  let link = SAMPLE, ok = false; msg.className = 'msg'; url.removeAttribute('aria-invalid');
+  if (r.empty) msg.textContent = 'Chưa nhập link, vé đang dùng mã mẫu.';
+  else if (r.bad) { msg.textContent = 'Link chưa đúng. Ví dụ: https://ten-cua-ban.netlify.app'; msg.className = 'msg err'; url.setAttribute('aria-invalid', 'true'); }
+  else if (!QR.encode(r.url)) { msg.textContent = 'Link dài quá, hãy dùng link ngắn hơn (dưới 200 ký tự).'; msg.className = 'msg err'; url.setAttribute('aria-invalid', 'true'); }
+  else { link = r.url; ok = true; msg.textContent = 'Mã QR dẫn tới: ' + r.url; }
+  drawTicket(cv, link, $('who').value, $('day').value);
+  $('pv').src = cv.toDataURL('image/png'); $('dl').disabled = !ok; current = ok ? link : null;
+}
+const later = () => { clearTimeout(timer); timer = setTimeout(render, 150); };
+['url', 'who', 'day'].forEach(id => $(id).addEventListener('input', later));
+$('dl').onclick = () => {
+  if (!current) return;
+  cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 've-moi-thi-nghiem.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    $('hint').textContent = 'Đã tạo ảnh. Nếu máy chưa tự lưu, chạm giữ vào ảnh vé rồi chọn Lưu ảnh.'; }, 'image/png');
+};
+const fontsReady = Promise.race([Promise.all([400, 500, 600, 700, 800].map(w => document.fonts.load(w + ' 20px Inter', 'Ag Việt'))), new Promise(r => setTimeout(r, 1800))]);
+render(); fontsReady.then(render);
+</script>
+
+</body>
+</html>
